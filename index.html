@@ -3,8 +3,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>TheD - Global Cricket Hub</title>
+    <meta name="theme-color" content="#080112" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
@@ -13,6 +16,7 @@
         background-color: #080112;
         color: #f8fafc;
         overflow-x: hidden;
+        -webkit-tap-highlight-color: transparent;
       }
       .font-outfit {
         font-family: 'Outfit', sans-serif;
@@ -20,6 +24,7 @@
       .glass {
         background: rgba(25, 15, 45, 0.7);
         backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
         border: 1px solid rgba(255, 255, 255, 0.08);
       }
       .calendar-container {
@@ -28,17 +33,17 @@
         box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.8);
       }
       .day-node {
-        transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
       }
-      .day-node:hover {
-        background: #1e1333;
+      .day-node:active {
+        transform: scale(0.92);
       }
       .cricket-gradient {
         background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
       }
       .popout-card {
         animation: smoothPop 0.4s cubic-bezier(0.19, 1, 0.22, 1);
-        box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.9);
+        box-shadow: 0 32px 64px -12px rgba(0, 0, 0, 0.9);
       }
       @keyframes smoothPop {
         0% { opacity: 0; transform: scale(0.95) translateY(20px); filter: blur(10px); }
@@ -56,6 +61,14 @@
         height: 4px;
         border-radius: 999px;
       }
+      /* Smooth transitions between tabs */
+      .page-transition {
+        animation: fadeIn 0.5s ease-out;
+      }
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
     </style>
   <script type="importmap">
 {
@@ -70,6 +83,6 @@
 </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/index.tsx"></script>
+    <script type="module" src="index.tsx"></script>
   </body>
 </html>

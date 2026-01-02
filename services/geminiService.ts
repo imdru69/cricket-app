@@ -3,7 +3,17 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { Match, MatchDetails, GroundingSource, Series, Player, PlayerDetail } from "../types";
 
 const CRICKET_DATA_KEY = '70e2af2c-6927-4e30-8f3c-42df4775bc6f';
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
+
+// Browser-safe retrieval of process.env.API_KEY
+const getApiKey = () => {
+  try {
+    return process.env.API_KEY || '';
+  } catch (e) {
+    return '';
+  }
+};
+
+const ai = new GoogleGenAI({ apiKey: getApiKey() });
 
 let countryCache: any[] = [];
 
@@ -21,8 +31,6 @@ const fetchFlags = async () => {
   }
   return [];
 };
-
-// --- NEW CRICAPI ENDPOINTS ---
 
 export const fetchAllMatches = async (offset: number = 0): Promise<Match[]> => {
   try {
@@ -96,18 +104,36 @@ export const fetchSeriesList = async (searchQuery: string = ''): Promise<Series[
 
 export const fetchLiveMatches = async (): Promise<{ matches: Match[], sources: GroundingSource[] }> => {
   try {
-    let rawApiData = null;
     let sources: GroundingSource[] = [];
     
-    const [flags, searchResponse, currentMatchesRaw] = await Promise.all([
+    const [flags, currentMatchesRaw] = await Promise.all([
       fetchFlags(),
-      ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
-        contents: `Search for live cricket scores globally for today. Current date: ${new Date().toDateString()}.`,
-        config: { tools: [{ googleSearch: {} }] },
-      }),
       fetch(`https://api.cricapi.com/v1/currentMatches?apikey=${CRICKET_DATA_KEY}&offset=0`).then(r => r.json()).catch(() => null)
     ]);
+
+    // Use Gemini for intelligent structuring of the search and raw data
+    // Fallback to basic search if key missing
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      // Basic mapping if no AI key
+      const matches: Match[] = (currentMatchesRaw?.data || []).map((m: any) => ({
+        id: m.id,
+        teams: { home: m.teams[0], away: m.teams[1] },
+        tournament: m.name.split('vs')[0]?.trim() || 'Match',
+        format: m.matchType?.toUpperCase() || 'T20',
+        status: m.status,
+        startTime: m.date,
+        venue: m.venue,
+        score: { summary: m.status }
+      }));
+      return { matches, sources: [] };
+    }
+
+    const searchResponse = await ai.models.generateContent({
+      model: 'gemini-3-flash-preview',
+      contents: `Search for live cricket scores globally for today. Current date: ${new Date().toDateString()}.`,
+      config: { tools: [{ googleSearch: {} }] },
+    });
 
     sources = searchResponse.candidates?.[0]?.groundingMetadata?.groundingChunks?.map((chunk: any) => ({
       title: chunk.web?.title || 'Cricket Live Feed',
@@ -163,16 +189,27 @@ export const fetchLiveMatches = async (): Promise<{ matches: Match[], sources: G
 
 export const analyzeMatch = async (match: Match): Promise<MatchDetails> => {
   try {
-    // 1. Fetch official Match Info first
     const matchInfoResp = await fetch(`https://api.cricapi.com/v1/match_info?apikey=${CRICKET_DATA_KEY}&id=${match.id}`);
     const matchInfoJson = await matchInfoResp.json();
     const officialData = matchInfoJson.status === 'success' ? matchInfoJson.data : null;
+
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      return {
+        matchId: match.id,
+        prediction: "AI Analysis requires API Key.",
+        keyPlayers: ["Information sync pending"],
+        historicalContext: "Tactical analysis is currently unavailable as the Neural Engine is in safe mode.",
+        groundingSources: [],
+        rawMatchInfo: officialData
+      };
+    }
 
     const prompt = `Perform a deep technical analysis for: ${match.teams.home} vs ${match.teams.away}.
     Match Status: ${officialData?.status || match.status}.
     Tournament: ${match.tournament}.
     Score Context: ${JSON.stringify(officialData?.score || [])}.
-    Analyze team form, pitch, and outcome prediction.`;
+    Analyze team form, pitch, and outcome prediction. Keep it professional and concise.`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',

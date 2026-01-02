@@ -9,13 +9,13 @@ interface HomeTabProps {
 }
 
 const HomeTab: React.FC<HomeTabProps> = ({ matches, loading, onMatchClick }) => {
-  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [viewDate, setViewDate] = useState(new Date());
+  const [selectedDay, setSelectedDay] = useState<number | null>(new Date().getDate());
   const [showAllMatches, setShowAllMatches] = useState(false);
-  const [currentDate] = useState(new Date());
 
   const daysInMonth = useMemo(() => {
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
+    const year = viewDate.getFullYear();
+    const month = viewDate.getMonth();
     const firstDay = new Date(year, month, 1).getDay();
     const totalDays = new Date(year, month + 1, 0).getDate();
     
@@ -37,78 +37,104 @@ const HomeTab: React.FC<HomeTabProps> = ({ matches, loading, onMatchClick }) => 
     }
     
     return [...padding, ...current, ...after];
-  }, [currentDate]);
+  }, [viewDate]);
 
-  const monthName = currentDate.toLocaleString('default', { month: 'long' });
-  const yearName = currentDate.getFullYear();
+  const monthName = viewDate.toLocaleString('default', { month: 'long' });
+  const yearName = viewDate.getFullYear();
 
   const getMatchesForDay = (dayNum: number) => {
-    const searchMonth = currentDate.toLocaleString('default', { month: 'short' }).toLowerCase();
+    const searchMonth = viewDate.toLocaleString('default', { month: 'short' }).toLowerCase();
     return matches.filter(m => {
       const matchTime = m.startTime.toLowerCase();
       const dayStr = dayNum.toString();
+      const isToday = dayNum === new Date().getDate() && 
+                      viewDate.getMonth() === new Date().getMonth() && 
+                      viewDate.getFullYear() === new Date().getFullYear();
+
       return (matchTime.includes(searchMonth) && matchTime.includes(dayStr)) || 
-             (m.status === 'LIVE' && dayNum === new Date().getDate());
+             (m.status === 'LIVE' && isToday);
     });
   };
 
   const activeMatches = selectedDay ? getMatchesForDay(selectedDay) : [];
-  const displayMatches = showAllMatches ? activeMatches : activeMatches.slice(0, 2);
+  const displayMatches = showAllMatches ? activeMatches : activeMatches.slice(0, 3);
 
   const handleDayClick = (day: number) => {
-    if (selectedDay === day) {
-      setSelectedDay(null);
-      setShowAllMatches(false);
-    } else {
-      setSelectedDay(day);
-      setShowAllMatches(false);
-    }
+    setSelectedDay(selectedDay === day ? null : day);
+    setShowAllMatches(false);
+  };
+
+  const changeMonth = (offset: number) => {
+    const next = new Date(viewDate);
+    next.setMonth(next.getMonth() + offset);
+    setViewDate(next);
+    setSelectedDay(null);
+  };
+
+  const isToday = (day: number) => {
+    const today = new Date();
+    return day === today.getDate() && 
+           viewDate.getMonth() === today.getMonth() && 
+           viewDate.getFullYear() === today.getFullYear();
   };
 
   return (
-    <div className="flex flex-col lg:flex-row items-start justify-center py-10 gap-10 lg:gap-16 px-4 max-w-6xl mx-auto">
+    <div className="flex flex-col lg:flex-row items-start justify-center py-6 lg:py-10 gap-8 lg:gap-16 px-4 max-w-6xl mx-auto page-transition">
       {/* Calendar Section */}
-      <div className="calendar-container w-full max-w-[440px] rounded-[3rem] p-10 relative">
+      <div className="calendar-container w-full max-w-[440px] rounded-[3rem] p-8 lg:p-10 relative">
         <div className="flex justify-between items-center mb-10">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <h2 className="text-2xl font-bold font-outfit text-white">
               {monthName} <span className="text-slate-600 font-medium ml-1">{yearName}</span>
             </h2>
           </div>
-          <div className="flex flex-col items-end">
-             <span className="text-[9px] font-bold text-slate-700 uppercase tracking-[0.2em] mb-1">Status</span>
-             <div className="bg-[#1a1333] px-3 py-1 rounded-full border border-white/5 flex items-center gap-2">
-                <span className="text-[11px] font-bold text-white">98%</span>
-             </div>
+          <div className="flex gap-2">
+            <button 
+              onClick={() => changeMonth(-1)}
+              className="p-2.5 rounded-full glass hover:bg-white/10 transition-all text-slate-400 hover:text-white"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <button 
+              onClick={() => changeMonth(1)}
+              className="p-2.5 rounded-full glass hover:bg-white/10 transition-all text-slate-400 hover:text-white"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
           </div>
         </div>
 
         <div className="grid grid-cols-7 gap-1 mb-6">
           {['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map(day => (
-            <div key={day} className="text-[11px] font-bold text-slate-700 text-center tracking-widest">{day}</div>
+            <div key={day} className="text-[10px] font-bold text-slate-700 text-center tracking-widest">{day}</div>
           ))}
         </div>
 
         <div className="grid grid-cols-7 gap-y-2 gap-x-1">
           {daysInMonth.map((item, idx) => {
             const dayMatches = item.current ? getMatchesForDay(item.day) : [];
-            const isSelected = selectedDay === item.day && item.current;
-            const isToday = item.current && item.day === new Date().getDate();
+            const isSel = selectedDay === item.day && item.current;
+            const isTod = item.current && isToday(item.day);
             
             return (
               <div 
                 key={idx}
                 onClick={() => item.current && handleDayClick(item.day)}
                 className={`
-                  relative h-14 flex flex-col items-center justify-center rounded-2xl cursor-pointer day-node transition-all
-                  ${!item.current ? 'text-slate-800 pointer-events-none opacity-20' : 'text-slate-400'}
-                  ${isSelected ? 'bg-violet-500/20 text-white border border-violet-500/20' : ''}
-                  ${isToday && !isSelected ? 'border border-white/10' : ''}
+                  relative h-14 flex flex-col items-center justify-center rounded-2xl cursor-pointer day-node
+                  ${!item.current ? 'text-slate-800 pointer-events-none opacity-10' : 'text-slate-400'}
+                  ${isSel ? 'bg-violet-500/20 text-white border border-violet-500/20 shadow-lg shadow-violet-500/5' : ''}
+                  ${isTod && !isSel ? 'border border-white/10' : ''}
+                  hover:bg-white/5
                 `}
               >
-                <span className={`text-sm font-bold font-outfit ${isToday ? 'text-violet-400' : ''}`}>{item.day}</span>
+                <span className={`text-sm font-bold font-outfit ${isTod ? 'text-violet-400' : ''}`}>{item.day}</span>
                 {item.current && dayMatches.length > 0 && (
-                  <div className="flex flex-wrap justify-center gap-0.5 mt-2 max-w-[20px]">
+                  <div className="flex flex-wrap justify-center gap-0.5 mt-2 max-w-[24px]">
                     {dayMatches.slice(0, 4).map((_, mi) => (
                       <div key={mi} className={`dot-accent ${mi % 3 === 0 ? 'bg-violet-500' : mi % 3 === 1 ? 'bg-indigo-500' : 'bg-fuchsia-400'}`}></div>
                     ))}
@@ -119,50 +145,46 @@ const HomeTab: React.FC<HomeTabProps> = ({ matches, loading, onMatchClick }) => 
           })}
         </div>
 
-        {/* HIGH FIDELITY MATCH POPOUT CARD */}
+        {/* CALENDAR MATCH POPOUT CARD */}
         {selectedDay && activeMatches.length > 0 && (
-          <div className="popout-card absolute -left-12 bottom-4 z-50 w-[280px] bg-[#111111] rounded-[2.5rem] p-3 shadow-[0_32px_64px_-12px_rgba(0,0,0,0.9)] border border-white/10 pointer-events-auto flex flex-col gap-3">
+          <div className="popout-card absolute -left-4 lg:-left-12 -bottom-20 lg:bottom-4 z-50 w-[300px] bg-[#111111] rounded-[2.5rem] p-4 border border-white/10 flex flex-col gap-3 shadow-[0_40px_80px_-10px_rgba(0,0,0,1)]">
              <div className="bg-[#1c1c1c] rounded-full px-5 py-2.5 flex justify-between items-center">
                 <span className="text-sm font-bold text-white/90">
-                  {selectedDay === new Date().getDate() ? 'Today' : `${monthName.slice(0,3)} ${selectedDay}`}
+                  {isToday(selectedDay) ? 'Today' : `${monthName.slice(0,3)} ${selectedDay}`}
                 </span>
-                <span className="w-6 h-6 rounded-full bg-violet-400/10 flex items-center justify-center text-[11px] font-bold text-violet-400/80">
-                  {activeMatches.length}
+                <span className="bg-violet-500/10 px-3 py-1 rounded-full text-[11px] font-bold text-violet-400">
+                  {activeMatches.length} Matches
                 </span>
              </div>
 
-             <div className="space-y-2 px-1">
-               {displayMatches.map((m, idx) => {
-                 const isHighlighted = idx === 0 || m.status === 'LIVE';
+             <div className="space-y-2.5 max-h-[300px] overflow-y-auto no-scrollbar">
+               {displayMatches.map((m) => {
+                 const isLive = m.status === 'LIVE';
                  return (
                    <div 
                      key={m.id} 
                      onClick={() => onMatchClick(m)}
                      className={`
-                       relative rounded-[2rem] p-5 cursor-pointer transition-all hover:scale-[1.02] flex items-center justify-between
-                       ${isHighlighted ? 'bg-[#988ef1] text-black' : 'bg-[#1c1c1c] text-white'}
+                       relative rounded-[1.8rem] p-4 cursor-pointer transition-all hover:scale-[1.03] flex items-center justify-between
+                       ${isLive ? 'bg-violet-600 text-white' : 'bg-[#1c1c1c] text-white hover:bg-[#222]'}
                      `}
                    >
                      <div className="flex-1 min-w-0 pr-2">
-                       <h4 className="text-sm font-bold truncate tracking-tight">{m.teams.home}</h4>
-                       <p className={`text-[10px] mt-0.5 font-bold uppercase ${isHighlighted ? 'text-black/60' : 'text-slate-500'}`}>
+                       <h4 className="text-xs font-bold truncate tracking-tight uppercase">{m.teams.home}</h4>
+                       <p className={`text-[10px] mt-1 font-bold ${isLive ? 'text-white/70' : 'text-slate-500'}`}>
                          {m.startTime.includes(',') ? m.startTime.split(',')[1].trim() : m.startTime}
                        </p>
                      </div>
-                     <div className="flex items-center -space-x-2">
+                     <div className="flex items-center -space-x-2.5">
                        {m.teams.homeFlag ? (
-                         <img src={m.teams.homeFlag} className={`w-7 h-7 rounded-full border-2 ${isHighlighted ? 'border-[#988ef1]' : 'border-[#1c1c1c]'} object-cover bg-slate-800`} alt="Home" />
+                         <img src={m.teams.homeFlag} className={`w-8 h-8 rounded-full border-2 ${isLive ? 'border-violet-600' : 'border-[#1c1c1c]'} object-cover bg-slate-800`} alt="Home" />
                        ) : (
-                         <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold border-2 ${isHighlighted ? 'bg-black/10 border-[#988ef1] text-black' : 'bg-slate-800 border-[#1c1c1c] text-slate-400'}`}>
-                           {m.teams.home[0]}
-                         </div>
+                         <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold border-2 ${isLive ? 'bg-black/20 border-violet-600' : 'bg-slate-800 border-[#1c1c1c] text-slate-400'}`}>{m.teams.home[0]}</div>
                        )}
                        {m.teams.awayFlag ? (
-                         <img src={m.teams.awayFlag} className={`w-7 h-7 rounded-full border-2 ${isHighlighted ? 'border-[#988ef1]' : 'border-[#1c1c1c]'} object-cover bg-slate-800`} alt="Away" />
+                         <img src={m.teams.awayFlag} className={`w-8 h-8 rounded-full border-2 ${isLive ? 'border-violet-600' : 'border-[#1c1c1c]'} object-cover bg-slate-800`} alt="Away" />
                        ) : (
-                         <div className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold border-2 ${isHighlighted ? 'bg-black/10 border-[#988ef1] text-black' : 'bg-slate-800 border-[#1c1c1c] text-slate-400'}`}>
-                           {m.teams.away[0]}
-                         </div>
+                         <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-bold border-2 ${isLive ? 'bg-black/20 border-violet-600' : 'bg-slate-800 border-[#1c1c1c] text-slate-400'}`}>{m.teams.away[0]}</div>
                        )}
                      </div>
                    </div>
@@ -170,35 +192,31 @@ const HomeTab: React.FC<HomeTabProps> = ({ matches, loading, onMatchClick }) => 
                })}
              </div>
 
-             {activeMatches.length > 2 && (
-               <div className="flex justify-center py-2">
-                  <button 
-                    onClick={(e) => { e.stopPropagation(); setShowAllMatches(!showAllMatches); }}
-                    className="p-1 text-violet-400/80 hover:text-white transition-all transform hover:scale-110"
-                  >
-                    <svg className={`w-6 h-6 transition-transform ${showAllMatches ? 'rotate-45' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M12 5v14M5 12h14" />
-                    </svg>
-                  </button>
-               </div>
+             {activeMatches.length > 3 && (
+               <button 
+                  onClick={(e) => { e.stopPropagation(); setShowAllMatches(!showAllMatches); }}
+                  className="w-full py-2.5 text-[10px] font-bold text-slate-500 uppercase tracking-widest hover:text-white transition-all"
+               >
+                 {showAllMatches ? 'Show Less' : `View ${activeMatches.length - 3} More`}
+               </button>
              )}
           </div>
         )}
       </div>
 
       {/* Sidebar Metrics */}
-      <div className="w-full max-w-[340px] flex flex-col gap-10">
-         <div className="glass rounded-[2.5rem] p-8 flex flex-col gap-6 border-white/5">
+      <div className="w-full max-w-[340px] flex flex-col gap-8 lg:gap-10">
+         <div className="glass rounded-[2.5rem] p-8 flex flex-col gap-6 border-white/5 shadow-xl">
             <div className="flex justify-between items-center">
-              <h3 className="text-sm font-bold text-white tracking-wide">Market Pulse</h3>
+              <h3 className="text-sm font-bold text-white tracking-wide font-outfit">Engagement Pulse</h3>
               <div className="flex items-center gap-1.5">
-                <span className="text-xl font-bold text-white">70%</span>
-                <span className="text-[10px] font-bold text-violet-400">+10%</span>
+                <span className="text-xl font-bold text-white">84%</span>
+                <span className="text-[10px] font-bold text-violet-400">+12%</span>
               </div>
             </div>
             <div className="flex items-end justify-between h-24 gap-3 px-1">
-              {[35, 60, 45, 85, 30, 95, 40].map((h, i) => (
-                <div key={i} className="flex-1 bg-slate-800/50 rounded-full relative overflow-hidden h-full">
+              {[45, 75, 55, 95, 40, 100, 60].map((h, i) => (
+                <div key={i} className="flex-1 bg-slate-800/30 rounded-full relative overflow-hidden h-full">
                   <div 
                     className={`absolute bottom-0 w-full rounded-full transition-all duration-1000 ${i === 5 ? 'bg-violet-400' : 'bg-slate-700'}`} 
                     style={{ height: `${h}%` }}
@@ -210,19 +228,19 @@ const HomeTab: React.FC<HomeTabProps> = ({ matches, loading, onMatchClick }) => 
 
          <div className="space-y-6">
             <div className="flex justify-between items-center ml-2">
-              <h3 className="text-[11px] font-bold text-slate-600 uppercase tracking-[0.2em]">Reminders</h3>
+              <h3 className="text-[11px] font-bold text-slate-600 uppercase tracking-[0.2em]">Global Feed</h3>
             </div>
             <div className="space-y-3">
               {[
-                { time: '02:50 PM', title: 'Live Match Updates', status: 'Ongoing', color: 'bg-violet-500' },
-                { time: '03:30 PM', title: 'Session Analysis', status: 'Upcoming', color: 'bg-indigo-700' }
+                { time: 'Live Now', title: 'Real-time Telemetry', status: 'Ongoing', color: 'bg-violet-500' },
+                { time: '10m ago', title: 'Stats Engine Sync', status: 'Idle', color: 'bg-slate-700' }
               ].map((r, i) => (
                 <div key={i} className="glass rounded-3xl p-5 flex justify-between items-center border-white/5 hover:bg-white/5 transition-all cursor-pointer group">
                   <div className="flex items-center gap-5">
-                    <span className="text-sm font-bold text-white w-16">{r.time.split(' ')[0]}</span>
+                    <span className="text-[10px] font-bold text-slate-500 w-14 uppercase">{r.time}</span>
                     <div>
                       <h4 className="text-xs font-bold text-slate-400 group-hover:text-white transition-colors">{r.title}</h4>
-                      <span className="text-[9px] font-bold text-slate-600 mt-1 block uppercase tracking-tighter">Sync complete</span>
+                      <span className="text-[9px] font-bold text-slate-600 mt-1 block uppercase tracking-tighter">Network Active</span>
                     </div>
                   </div>
                   <div className={`w-2 h-2 rounded-full ${r.color} ${r.status === 'Ongoing' ? 'animate-pulse' : ''}`}></div>
