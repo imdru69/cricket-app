@@ -5,17 +5,38 @@ import { Match, MatchDetails, GroundingSource, Series, Player, PlayerDetail } fr
 const CRICKET_DATA_KEY = '70e2af2c-6927-4e30-8f3c-42df4775bc6f';
 
 /**
- * Universal browser-safe retrieval of injected API keys.
- * Handles environments where 'process' may be undefined (static web hosting).
+ * Universally safe retrieval of API keys for web environments.
+ * Prevents ReferenceErrors when process is not defined.
  */
 const getApiKey = (): string => {
-  if (typeof process !== 'undefined' && process.env && process.env.API_KEY) {
-    return process.env.API_KEY;
+  try {
+    // Check for process.env in environments that support it (Node/Bundlers)
+    if (typeof process !== 'undefined' && process.env && process.env.API_KEY) {
+      return process.env.API_KEY;
+    }
+    // Check for window.process if defined by some shims
+    if (typeof window !== 'undefined' && (window as any).process?.env?.API_KEY) {
+      return (window as any).process.env.API_KEY;
+    }
+  } catch (e) {
+    // Fail silently
   }
   return '';
 };
 
-const ai = new GoogleGenAI({ apiKey: getApiKey() });
+// Create a singleton instance if key is available, otherwise null
+const createAiClient = () => {
+  const key = getApiKey();
+  if (!key) return null;
+  try {
+    return new GoogleGenAI({ apiKey: key });
+  } catch (e) {
+    console.error("Failed to initialize GoogleGenAI:", e);
+    return null;
+  }
+};
+
+const ai = createAiClient();
 
 let countryCache: any[] = [];
 
@@ -113,8 +134,8 @@ export const fetchLiveMatches = async (): Promise<{ matches: Match[], sources: G
       fetch(`https://api.cricapi.com/v1/currentMatches?apikey=${CRICKET_DATA_KEY}&offset=0`).then(r => r.json()).catch(() => null)
     ]);
 
-    const apiKey = getApiKey();
-    if (!apiKey) {
+    // Fallback if AI is not initialized
+    if (!ai) {
       const matches: Match[] = (currentMatchesRaw?.data || []).map((m: any) => ({
         id: m.id,
         teams: { home: m.teams[0], away: m.teams[1] },
@@ -192,13 +213,12 @@ export const analyzeMatch = async (match: Match): Promise<MatchDetails> => {
     const matchInfoJson = await matchInfoResp.json();
     const officialData = matchInfoJson.status === 'success' ? matchInfoJson.data : null;
 
-    const apiKey = getApiKey();
-    if (!apiKey) {
+    if (!ai) {
       return {
         matchId: match.id,
         prediction: "AI Analysis offline.",
         keyPlayers: ["Information sync pending"],
-        historicalContext: "AI Analysis is currently unavailable on this static build. Link an API key to enable the Neural Engine.",
+        historicalContext: "AI Analysis is currently unavailable. To enable match intelligence, a valid Gemini API Key must be provided in the host environment.",
         groundingSources: [],
         rawMatchInfo: officialData
       };
