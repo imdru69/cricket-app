@@ -4,13 +4,15 @@ import { Match, MatchDetails, GroundingSource, Series, Player, PlayerDetail } fr
 
 const CRICKET_DATA_KEY = '70e2af2c-6927-4e30-8f3c-42df4775bc6f';
 
-// Browser-safe retrieval of process.env.API_KEY
-const getApiKey = () => {
-  try {
-    return process.env.API_KEY || '';
-  } catch (e) {
-    return '';
+/**
+ * Universal browser-safe retrieval of injected API keys.
+ * Handles environments where 'process' may be undefined (static web hosting).
+ */
+const getApiKey = (): string => {
+  if (typeof process !== 'undefined' && process.env && process.env.API_KEY) {
+    return process.env.API_KEY;
   }
+  return '';
 };
 
 const ai = new GoogleGenAI({ apiKey: getApiKey() });
@@ -111,11 +113,8 @@ export const fetchLiveMatches = async (): Promise<{ matches: Match[], sources: G
       fetch(`https://api.cricapi.com/v1/currentMatches?apikey=${CRICKET_DATA_KEY}&offset=0`).then(r => r.json()).catch(() => null)
     ]);
 
-    // Use Gemini for intelligent structuring of the search and raw data
-    // Fallback to basic search if key missing
     const apiKey = getApiKey();
     if (!apiKey) {
-      // Basic mapping if no AI key
       const matches: Match[] = (currentMatchesRaw?.data || []).map((m: any) => ({
         id: m.id,
         teams: { home: m.teams[0], away: m.teams[1] },
@@ -150,7 +149,7 @@ export const fetchLiveMatches = async (): Promise<{ matches: Match[], sources: G
         Flag Library (Partial): ${JSON.stringify(countryMappingHint)}
 
         TASK: Create a unified JSON array of LIVE and UPCOMING matches. 
-        - If a team is a country, assign 'homeFlag'/'awayFlag' from library.
+        - Assign flags where possible.
         - Ensure scores from 'Official Live Data' are prioritized.
       `,
       config: {
@@ -197,9 +196,9 @@ export const analyzeMatch = async (match: Match): Promise<MatchDetails> => {
     if (!apiKey) {
       return {
         matchId: match.id,
-        prediction: "AI Analysis requires API Key.",
+        prediction: "AI Analysis offline.",
         keyPlayers: ["Information sync pending"],
-        historicalContext: "Tactical analysis is currently unavailable as the Neural Engine is in safe mode.",
+        historicalContext: "AI Analysis is currently unavailable on this static build. Link an API key to enable the Neural Engine.",
         groundingSources: [],
         rawMatchInfo: officialData
       };
@@ -209,7 +208,7 @@ export const analyzeMatch = async (match: Match): Promise<MatchDetails> => {
     Match Status: ${officialData?.status || match.status}.
     Tournament: ${match.tournament}.
     Score Context: ${JSON.stringify(officialData?.score || [])}.
-    Analyze team form, pitch, and outcome prediction. Keep it professional and concise.`;
+    Analyze team form, pitch, and outcome prediction. Be concise.`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
